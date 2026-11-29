@@ -189,6 +189,7 @@ function StudentDashboardPage() {
   const [profile, setProfile] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [confirming, setConfirming] = useState<string | null>(null)
+  const [profileError, setProfileError] = useState<string | null>(null)
 
   useEffect(() => {
     getSessionFn()
@@ -201,6 +202,7 @@ function StudentDashboardPage() {
         return getProfileFn({ data: { email: session.email } })
       })
       .then((prof) => { if (prof) setProfile(prof) })
+      .catch((err) => { setProfileError(err?.message ?? String(err)) })
       .finally(() => setLoading(false))
   }, [])
 
@@ -460,8 +462,11 @@ function StudentDashboardPage() {
             </Card>
           </div>
         ) : (
-          <Card className="p-10 text-center">
+          <Card className="p-10 text-center space-y-2">
             <p className="text-muted-foreground">ไม่พบข้อมูลโปรไฟล์ กรุณาลงทะเบียนเรียนก่อน</p>
+            {profileError && (
+              <p className="text-xs text-red-500 font-mono break-all">{profileError}</p>
+            )}
           </Card>
         )}
       </div>
