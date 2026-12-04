@@ -70,7 +70,7 @@ function ContestSubmitRevisedPage() {
       const safeVideo = `revised_${videoOrigName.replace(/[^\w.\- ]/g, '_')}`
       const { path: videoPath, signedUrl: videoUrl } = await createUpload({ data: { teamId: team.id, filename: safeVideo } })
       const upVideo = await fetch(videoUrl, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: videoFile })
-      if (!upVideo.ok) throw new Error('อัปโหลดไฟล์ VDO ไม่สำเร็จ')
+      if (!upVideo.ok) throw new Error(`อัปโหลดไฟล์ VDO ไม่สำเร็จ (${upVideo.status})`)
 
       let sbPath: string | null = null
       let sbFileName: string | null = null
@@ -82,7 +82,7 @@ function ContestSubmitRevisedPage() {
         const safeSb = `revised_storyboard_${sbOrigName.replace(/[^\w.\- ]/g, '_')}`
         const { path: p, signedUrl: sbUrl } = await createUpload({ data: { teamId: team.id, filename: safeSb } })
         const upSb = await fetch(sbUrl, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: storyboardFile })
-        if (!upSb.ok) throw new Error('อัปโหลดไฟล์ Story Board ไม่สำเร็จ')
+        if (!upSb.ok) throw new Error(`อัปโหลดไฟล์ Story Board ไม่สำเร็จ (${upSb.status})`)
         sbPath = p
         sbFileName = sbOrigName
         sbFileSize = storyboardFile.size

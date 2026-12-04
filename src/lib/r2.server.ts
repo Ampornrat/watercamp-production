@@ -1,4 +1,5 @@
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
 function getClient() {
   const accountId = process.env.R2_ACCOUNT_ID
@@ -11,6 +12,17 @@ function getClient() {
       secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
     },
   })
+}
+
+export async function getPresignedPutUrl(key: string, contentType: string, expiresIn = 600): Promise<string> {
+  const bucket = process.env.R2_BUCKET
+  if (!bucket) throw new Error('R2_BUCKET not configured')
+  const client = getClient()
+  return getSignedUrl(
+    client,
+    new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
+    { expiresIn },
+  )
 }
 
 export async function uploadToR2(

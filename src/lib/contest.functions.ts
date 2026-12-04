@@ -305,13 +305,11 @@ const UploadUrlSchema = z.object({
 export const createContestUploadUrl = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => UploadUrlSchema.parse(input))
   .handler(async ({ data }) => {
-    const { createHmac } = await import('crypto')
-    const expires = Date.now() + 10 * 60 * 1000
-    const storagePath = `contest/${data.teamId}/${Date.now()}-${data.filename}`
-    const secret = process.env.DB_PASSWORD ?? 'watercamp-upload'
-    const sig = createHmac('sha256', secret).update(`${storagePath}:${expires}`).digest('hex')
-    const signedUrl = `/api/contest/upload?path=${encodeURIComponent(storagePath)}&expires=${expires}&sig=${sig}`
-    return { path: `/uploads/${storagePath}`, signedUrl }
+    const key = `contest/${data.teamId}/${Date.now()}-${data.filename}`
+    const contentType = data.filename.endsWith('.pdf') ? 'application/pdf' : 'video/mp4'
+    const { getPresignedPutUrl } = await import('@/lib/r2.server')
+    const signedUrl = await getPresignedPutUrl(key, contentType, 600)
+    return { path: `/uploads/${key}`, signedUrl }
   })
 
 const StoryboardUploadUrlSchema = z.object({
@@ -321,13 +319,10 @@ const StoryboardUploadUrlSchema = z.object({
 export const createStoryboardUploadUrl = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => StoryboardUploadUrlSchema.parse(input))
   .handler(async ({ data }) => {
-    const { createHmac } = await import('crypto')
-    const expires = Date.now() + 10 * 60 * 1000
-    const storagePath = `contest/storyboard/${Date.now()}-${data.filename}`
-    const secret = process.env.DB_PASSWORD ?? 'watercamp-upload'
-    const sig = createHmac('sha256', secret).update(`${storagePath}:${expires}`).digest('hex')
-    const signedUrl = `/api/contest/upload?path=${encodeURIComponent(storagePath)}&expires=${expires}&sig=${sig}`
-    return { path: `/uploads/${storagePath}`, signedUrl }
+    const key = `contest/storyboard/${Date.now()}-${data.filename}`
+    const { getPresignedPutUrl } = await import('@/lib/r2.server')
+    const signedUrl = await getPresignedPutUrl(key, 'application/pdf', 600)
+    return { path: `/uploads/${key}`, signedUrl }
   })
 
 const SubmitEntrySchema = z.object({
