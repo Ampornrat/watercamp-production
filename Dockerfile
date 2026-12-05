@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1.7
 
 # ---------- Stage 1: build with Bun + Nitro node-server preset ----------
-FROM oven/bun:1.3-alpine AS builder
+FROM oven/bun:latest AS builder
 
 WORKDIR /app
 
-COPY package.json bun.lock bunfig.toml ./
+COPY package.json bun.lock ./
 
 RUN bun install --frozen-lockfile
 
