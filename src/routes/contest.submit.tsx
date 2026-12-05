@@ -69,6 +69,7 @@ function ContestSubmitPage() {
 
   const submit = useMutation({
     mutationFn: async () => {
+      toast.info('v2: เริ่มตรวจสอบข้อมูล...')
       if (!team) throw new Error('ไม่พบข้อมูลทีม')
       if (team.round1_status !== 'approved') throw new Error('ทีมยังไม่ผ่านการคัดเลือกรอบที่ 1')
       if (!campaignName.trim()) throw new Error('กรุณาระบุชื่อแคมเปญ')
