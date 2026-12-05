@@ -89,17 +89,28 @@ function ContestSubmitPage() {
       setVideoProgress(0)
       const safeVideo = videoOrigName.replace(/[^\w.\- ]/g, '_')
       const { path: videoPath, signedUrl: videoUrl } = await createUpload({ data: { teamId: team.id, filename: safeVideo } })
-      await xhrUpload(videoUrl, videoFile, 'video/mp4', setVideoProgress).catch((e) => {
+      const toastId = toast.loading('อัปโหลด VDO... 0%', { duration: Infinity })
+      await xhrUpload(videoUrl, videoFile, 'video/mp4', (pct) => {
+        setVideoProgress(pct)
+        toast.loading(`อัปโหลด VDO... ${pct}%`, { id: toastId, duration: Infinity })
+      }).catch((e) => {
+        toast.dismiss(toastId)
         throw new Error(`อัปโหลดไฟล์ VDO ไม่สำเร็จ (${e.message})`)
       })
+      toast.loading('อัปโหลด Story Board...', { id: toastId, duration: Infinity })
 
       setUploadStage('storyboard')
       setSbProgress(0)
       const safeSb = `storyboard_r2_${sbOrigName.replace(/[^\w.\- ]/g, '_')}`
       const { path: sbPath, signedUrl: sbUrl } = await createUpload({ data: { teamId: team.id, filename: safeSb } })
-      await xhrUpload(sbUrl, storyboardFile, 'application/pdf', setSbProgress).catch((e) => {
+      await xhrUpload(sbUrl, storyboardFile, 'application/pdf', (pct) => {
+        setSbProgress(pct)
+        toast.loading(`อัปโหลด Story Board... ${pct}%`, { id: toastId, duration: Infinity })
+      }).catch((e) => {
+        toast.dismiss(toastId)
         throw new Error(`อัปโหลดไฟล์ Story Board ไม่สำเร็จ (${e.message})`)
       })
+      toast.loading('บันทึกข้อมูล...', { id: toastId, duration: Infinity })
 
       setUploadStage('saving')
 
@@ -119,10 +130,11 @@ function ContestSubmitPage() {
       })
     },
     onSuccess: () => {
+      toast.dismiss()
       toast.success('ส่งผลงานรอบที่ 2 เรียบร้อย ขอบคุณที่ร่วมประกวด!')
       setSubmitted(true)
     },
-    onError: (e: Error) => { setUploadStage('idle'); toast.error(e.message) },
+    onError: (e: Error) => { setUploadStage('idle'); toast.dismiss(); toast.error(e.message) },
   })
 
   if (authLoading) {

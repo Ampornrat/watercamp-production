@@ -86,7 +86,12 @@ function ContestSubmitRevisedPage() {
       setVideoProgress(0)
       const safeVideo = `revised_${videoOrigName.replace(/[^\w.\- ]/g, '_')}`
       const { path: videoPath, signedUrl: videoUrl } = await createUpload({ data: { teamId: team.id, filename: safeVideo } })
-      await xhrUpload(videoUrl, videoFile, 'video/mp4', setVideoProgress).catch((e) => {
+      const toastId = toast.loading('อัปโหลด VDO... 0%', { duration: Infinity })
+      await xhrUpload(videoUrl, videoFile, 'video/mp4', (pct) => {
+        setVideoProgress(pct)
+        toast.loading(`อัปโหลด VDO... ${pct}%`, { id: toastId, duration: Infinity })
+      }).catch((e) => {
+        toast.dismiss(toastId)
         throw new Error(`อัปโหลดไฟล์ VDO ไม่สำเร็จ (${e.message})`)
       })
 
@@ -101,7 +106,12 @@ function ContestSubmitRevisedPage() {
         try { sbOrigName = decodeURIComponent(storyboardFile.name) } catch { sbOrigName = storyboardFile.name }
         const safeSb = `revised_storyboard_${sbOrigName.replace(/[^\w.\- ]/g, '_')}`
         const { path: p, signedUrl: sbUrl } = await createUpload({ data: { teamId: team.id, filename: safeSb } })
-        await xhrUpload(sbUrl, storyboardFile, 'application/pdf', setSbProgress).catch((e) => {
+        toast.loading('อัปโหลด Story Board...', { id: toastId, duration: Infinity })
+        await xhrUpload(sbUrl, storyboardFile, 'application/pdf', (pct) => {
+          setSbProgress(pct)
+          toast.loading(`อัปโหลด Story Board... ${pct}%`, { id: toastId, duration: Infinity })
+        }).catch((e) => {
+          toast.dismiss(toastId)
           throw new Error(`อัปโหลดไฟล์ Story Board ไม่สำเร็จ (${e.message})`)
         })
         sbPath = p
@@ -109,6 +119,7 @@ function ContestSubmitRevisedPage() {
         sbFileSize = storyboardFile.size
       }
 
+      toast.loading('บันทึกข้อมูล...', { id: toastId, duration: Infinity })
       setUploadStage('saving')
       await submitRevised({
         data: {
@@ -125,11 +136,12 @@ function ContestSubmitRevisedPage() {
       })
     },
     onSuccess: () => {
+      toast.dismiss()
       toast.success('ส่งผลงานรอบ 2 (แก้ไข) เรียบร้อย!')
       setSubmitted(true)
       setUploadStage('idle')
     },
-    onError: (e: Error) => { setUploadStage('idle'); toast.error(e.message) },
+    onError: (e: Error) => { setUploadStage('idle'); toast.dismiss(); toast.error(e.message) },
   })
 
   if (authLoading) {
