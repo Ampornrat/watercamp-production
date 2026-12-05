@@ -33,6 +33,9 @@ function ContestSubmitRevisedPage() {
   const [videoFile, setVideoFile] = useState<File | null>(null)
   const [storyboardFile, setStoryboardFile] = useState<File | null>(null)
   const [submitted, setSubmitted] = useState(false)
+  const [videoProgress, setVideoProgress] = useState(0)
+  const [sbProgress, setSbProgress] = useState(0)
+  const [uploadStage, setUploadStage] = useState<'idle' | 'video' | 'storyboard' | 'saving'>('idle')
 
   useEffect(() => {
     getSessionFn()
@@ -47,6 +50,18 @@ function ContestSubmitRevisedPage() {
       })
       .finally(() => setAuthLoading(false))
   }, [])
+
+  function xhrUpload(url: string, file: File, contentType: string, onProgress: (pct: number) => void): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('PUT', url)
+      xhr.setRequestHeader('Content-Type', contentType)
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)) }
+      xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`${xhr.status}`))
+      xhr.onerror = () => reject(new Error('network error'))
+      xhr.send(file)
+    })
+  }
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -67,27 +82,34 @@ function ContestSubmitRevisedPage() {
       let videoOrigName: string
       try { videoOrigName = decodeURIComponent(videoFile.name) } catch { videoOrigName = videoFile.name }
 
+      setUploadStage('video')
+      setVideoProgress(0)
       const safeVideo = `revised_${videoOrigName.replace(/[^\w.\- ]/g, '_')}`
       const { path: videoPath, signedUrl: videoUrl } = await createUpload({ data: { teamId: team.id, filename: safeVideo } })
-      const upVideo = await fetch(videoUrl, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: videoFile })
-      if (!upVideo.ok) throw new Error(`อัปโหลดไฟล์ VDO ไม่สำเร็จ (${upVideo.status})`)
+      await xhrUpload(videoUrl, videoFile, 'video/mp4', setVideoProgress).catch((e) => {
+        throw new Error(`อัปโหลดไฟล์ VDO ไม่สำเร็จ (${e.message})`)
+      })
 
       let sbPath: string | null = null
       let sbFileName: string | null = null
       let sbFileSize: number | null = null
 
       if (storyboardFile) {
+        setUploadStage('storyboard')
+        setSbProgress(0)
         let sbOrigName: string
         try { sbOrigName = decodeURIComponent(storyboardFile.name) } catch { sbOrigName = storyboardFile.name }
         const safeSb = `revised_storyboard_${sbOrigName.replace(/[^\w.\- ]/g, '_')}`
         const { path: p, signedUrl: sbUrl } = await createUpload({ data: { teamId: team.id, filename: safeSb } })
-        const upSb = await fetch(sbUrl, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: storyboardFile })
-        if (!upSb.ok) throw new Error(`อัปโหลดไฟล์ Story Board ไม่สำเร็จ (${upSb.status})`)
+        await xhrUpload(sbUrl, storyboardFile, 'application/pdf', setSbProgress).catch((e) => {
+          throw new Error(`อัปโหลดไฟล์ Story Board ไม่สำเร็จ (${e.message})`)
+        })
         sbPath = p
         sbFileName = sbOrigName
         sbFileSize = storyboardFile.size
       }
 
+      setUploadStage('saving')
       await submitRevised({
         data: {
           teamId: team.id,
@@ -105,8 +127,9 @@ function ContestSubmitRevisedPage() {
     onSuccess: () => {
       toast.success('ส่งผลงานรอบ 2 (แก้ไข) เรียบร้อย!')
       setSubmitted(true)
+      setUploadStage('idle')
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => { setUploadStage('idle'); toast.error(e.message) },
   })
 
   if (authLoading) {
@@ -273,6 +296,38 @@ function ContestSubmitRevisedPage() {
                 <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000}
                   placeholder="อธิบายสิ่งที่แก้ไขตาม comment ของกรรมการ..." />
               </div>
+
+              {submit.isPending && (
+                <div className="space-y-2 rounded-lg border bg-muted/50 p-4">
+                  {uploadStage === 'video' && (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1"><FileVideo className="h-3.5 w-3.5" /> อัปโหลด VDO...</span>
+                        <span className="font-mono font-semibold">{videoProgress}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-blue-600 transition-all duration-200" style={{ width: `${videoProgress}%` }} />
+                      </div>
+                    </div>
+                  )}
+                  {uploadStage === 'storyboard' && (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> อัปโหลด Story Board...</span>
+                        <span className="font-mono font-semibold">{sbProgress}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-amber-500 transition-all duration-200" style={{ width: `${sbProgress}%` }} />
+                      </div>
+                    </div>
+                  )}
+                  {uploadStage === 'saving' && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> บันทึกข้อมูล...
+                    </div>
+                  )}
+                </div>
+              )}
 
               <AlertDialog>
                 <AlertDialogTrigger asChild>
