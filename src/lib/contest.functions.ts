@@ -308,7 +308,7 @@ export const createContestUploadUrl = createServerFn({ method: 'POST' })
     const key = `contest/${data.teamId}/${Date.now()}-${data.filename}`
     const contentType = data.filename.endsWith('.pdf') ? 'application/pdf' : 'video/mp4'
     const { getPresignedPutUrl } = await import('@/lib/r2.server')
-    const signedUrl = await getPresignedPutUrl(key, contentType, 600)
+    const signedUrl = await getPresignedPutUrl(key, contentType, 3600)
     return { path: `/uploads/${key}`, signedUrl }
   })
 
@@ -321,7 +321,7 @@ export const createStoryboardUploadUrl = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const key = `contest/storyboard/${Date.now()}-${data.filename}`
     const { getPresignedPutUrl } = await import('@/lib/r2.server')
-    const signedUrl = await getPresignedPutUrl(key, 'application/pdf', 600)
+    const signedUrl = await getPresignedPutUrl(key, 'application/pdf', 3600)
     return { path: `/uploads/${key}`, signedUrl }
   })
 
