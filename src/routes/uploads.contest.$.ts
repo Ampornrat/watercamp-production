@@ -10,7 +10,7 @@ export const Route = createFileRoute('/uploads/contest/$')({
 
         try {
           const key = `contest/${subpath}`
-          const signedUrl = await getPresignedGetUrl(key, 3600)
+          const signedUrl = await getPresignedGetUrl(key, 86400)
           return new Response(null, {
             status: 302,
             headers: { Location: signedUrl },
