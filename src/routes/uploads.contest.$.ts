@@ -6,7 +6,7 @@ export const Route = createFileRoute('/uploads/contest/$')({
     handlers: {
       GET: async ({ params }) => {
         const subpath = (params as any)._splat as string ?? ''
-        if (subpath.includes('..')) return new Response('Not found', { status: 404 })
+        if (subpath.includes('../') || subpath.startsWith('..')) return new Response('Not found', { status: 404 })
 
         try {
           const key = `contest/${subpath}`
