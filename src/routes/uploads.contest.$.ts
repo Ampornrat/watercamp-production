@@ -9,13 +9,15 @@ export const Route = createFileRoute('/uploads/contest/$')({
         if (subpath.includes('../') || subpath.startsWith('..')) return new Response('Not found', { status: 404 })
 
         try {
-          const key = `contest/${subpath}`
+          const decoded = decodeURIComponent(subpath)
+          const key = `contest/${decoded}`
           const signedUrl = await getPresignedGetUrl(key, 86400)
           return new Response(null, {
             status: 302,
             headers: { Location: signedUrl },
           })
-        } catch {
+        } catch (err) {
+          console.error('[uploads/contest] error:', err, 'subpath:', subpath)
           return new Response('Not found', { status: 404 })
         }
       },
