@@ -35,13 +35,11 @@ function decodeFileName(name: string | null | undefined): string {
 
 function ContestTeamSection({ team }: { team: any }) {
   const judgeCount = team.judge_count ?? 0
-  const isJudging = judgeCount > 0 && judgeCount < TOTAL_JUDGES
   const judgingComplete = judgeCount >= TOTAL_JUDGES
   const canSubmitOriginal = !team.has_original_submission && judgeCount === 0
   const canSubmitRevised =
     team.has_original_submission &&
     team.has_judge_comments &&
-    judgingComplete &&
     team.role === 'leader'
 
   return (
@@ -115,15 +113,20 @@ function ContestTeamSection({ team }: { team: any }) {
               <Users className="h-3.5 w-3.5 shrink-0" />
               {judgingComplete
                 ? `✅ กรรมการให้คะแนนครบ ${TOTAL_JUDGES} ท่านแล้ว`
-                : `⏳ กรรมการให้คะแนนแล้ว ${judgeCount}/${TOTAL_JUDGES} ท่าน — ไม่สามารถ upload ผลงานได้ขณะนี้`}
+                : `⏳ กรรมการให้คะแนนแล้ว ${judgeCount}/${TOTAL_JUDGES} ท่าน`}
             </div>
           )}
 
-          {/* Comment notice */}
-          {team.has_judge_comments && (
-            <div className="text-xs text-blue-700 font-medium">
-              💬 กรรมการมี comment สำหรับทีมของท่าน
-              {!judgingComplete && ' — ปุ่มส่งผลงานแก้ไขจะเปิดเมื่อกรรมการให้คะแนนครบ 12 ท่าน'}
+          {/* Judge comments */}
+          {team.judge_comments?.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-blue-700">💬 ความคิดเห็นจากกรรมการ</p>
+              {team.judge_comments.map((c: { judge_name: string; comment: string }, i: number) => (
+                <div key={i} className="rounded-md bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-slate-700 dark:bg-blue-950/30 dark:border-blue-900">
+                  <p className="font-medium text-blue-800 dark:text-blue-300 mb-0.5">{c.judge_name}</p>
+                  <p className="whitespace-pre-wrap">{c.comment}</p>
+                </div>
+              ))}
             </div>
           )}
 
@@ -145,7 +148,7 @@ function ContestTeamSection({ team }: { team: any }) {
               </span>
             )}
 
-            {/* Revised submit — leader only, after 12 judges + comments */}
+            {/* Revised submit — leader only, after at least one judge comment */}
             {team.role === 'leader' && team.has_original_submission && (
               canSubmitRevised ? (
                 <Link to="/contest/submit-revised">
@@ -158,13 +161,7 @@ function ContestTeamSection({ team }: { team: any }) {
                   size="sm"
                   disabled
                   className="gap-2 opacity-50 cursor-not-allowed"
-                  title={
-                    !judgingComplete
-                      ? `รอกรรมการให้คะแนนครบ ${TOTAL_JUDGES} ท่าน (ปัจจุบัน ${judgeCount} ท่าน)`
-                      : !team.has_judge_comments
-                      ? 'ยังไม่มี comment จากกรรมการ'
-                      : ''
-                  }
+                  title="รอกรรมการ comment ก่อนจึงจะส่งผลงานแก้ไขได้"
                 >
                   <Upload className="h-4 w-4" /> ส่งผลงานรอบ 2 แก้ไข
                 </Button>

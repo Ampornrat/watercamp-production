@@ -392,16 +392,13 @@ export const submitRevisedContestEntry = createServerFn({ method: 'POST' })
     if (!team) throw new Error('ไม่พบทีม');
     if (team.round1_status !== 'approved') throw new Error('ทีมยังไม่ผ่านการคัดเลือกรอบที่ 1');
 
-    // Verify all 12 judges have scored and at least one has commented
+    // Require at least one judge comment before allowing revised submission
     const [judgeRows] = await pool.query(
-      `SELECT COUNT(*) AS judge_count,
-              SUM(CASE WHEN comment IS NOT NULL AND comment != '' THEN 1 ELSE 0 END) AS comment_count
+      `SELECT SUM(CASE WHEN comment IS NOT NULL AND comment != '' THEN 1 ELSE 0 END) AS comment_count
        FROM contest_scores_r2 WHERE team_id = ?`,
       [data.teamId]
     );
-    const judgeCount = Number((judgeRows as any[])[0]?.judge_count ?? 0);
     const commentCount = Number((judgeRows as any[])[0]?.comment_count ?? 0);
-    if (judgeCount < 12) throw new Error(`กรรมการยังให้คะแนนไม่ครบ (${judgeCount}/12 ท่าน) ไม่สามารถส่งผลงานแก้ไขได้`);
     if (commentCount === 0) throw new Error('ยังไม่มี comment จากกรรมการ ไม่สามารถส่งผลงานแก้ไขได้');
 
     const id = randomUUID();

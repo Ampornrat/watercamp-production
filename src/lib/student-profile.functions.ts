@@ -51,6 +51,9 @@ export const getStudentProfile = createServerFn({ method: 'GET' })
                WHERE csr.team_id = ct.id AND csr.comment IS NOT NULL AND csr.comment != '') > 0 AS has_judge_comments,
               (SELECT COUNT(*) FROM contest_scores_r2 csr
                WHERE csr.team_id = ct.id) AS judge_count,
+              (SELECT GROUP_CONCAT(CONCAT(csr.judge_name, '|||', csr.comment) ORDER BY csr.submitted_at SEPARATOR ';;;')
+               FROM contest_scores_r2 csr
+               WHERE csr.team_id = ct.id AND csr.comment IS NOT NULL AND csr.comment != '') AS judge_comments_raw,
               (SELECT cs.file_name FROM contest_submissions cs
                WHERE cs.team_id = ct.id AND cs.submission_type = 'original'
                ORDER BY cs.created_at DESC LIMIT 1) AS latest_file_name,
@@ -73,6 +76,9 @@ export const getStudentProfile = createServerFn({ method: 'GET' })
                WHERE csr.team_id = ct.id AND csr.comment IS NOT NULL AND csr.comment != '') > 0 AS has_judge_comments,
               (SELECT COUNT(*) FROM contest_scores_r2 csr
                WHERE csr.team_id = ct.id) AS judge_count,
+              (SELECT GROUP_CONCAT(CONCAT(csr.judge_name, '|||', csr.comment) ORDER BY csr.submitted_at SEPARATOR ';;;')
+               FROM contest_scores_r2 csr
+               WHERE csr.team_id = ct.id AND csr.comment IS NOT NULL AND csr.comment != '') AS judge_comments_raw,
               (SELECT cs.file_name FROM contest_submissions cs
                WHERE cs.team_id = ct.id AND cs.submission_type = 'original'
                ORDER BY cs.created_at DESC LIMIT 1) AS latest_file_name,
@@ -97,6 +103,12 @@ export const getStudentProfile = createServerFn({ method: 'GET' })
       has_original_submission: Boolean(rawTeam.has_original_submission),
       has_judge_comments: Boolean(rawTeam.has_judge_comments),
       judge_count: Number(rawTeam.judge_count ?? 0),
+      judge_comments: rawTeam.judge_comments_raw
+        ? (rawTeam.judge_comments_raw as string).split(';;;').map((c: string) => {
+            const idx = c.indexOf('|||')
+            return { judge_name: c.slice(0, idx), comment: c.slice(idx + 3) }
+          })
+        : [] as { judge_name: string; comment: string }[],
       latest_file_name: rawTeam.latest_file_name as string | null,
       latest_file_url: rawTeam.latest_file_url as string | null,
       latest_storyboard_file_name: rawTeam.latest_storyboard_file_name as string | null,
@@ -124,6 +136,7 @@ export const getStudentProfile = createServerFn({ method: 'GET' })
         has_original_submission: boolean
         has_judge_comments: boolean
         judge_count: number
+        judge_comments: { judge_name: string; comment: string }[]
         latest_file_name: string | null
         latest_file_url: string | null
         latest_storyboard_file_name: string | null
