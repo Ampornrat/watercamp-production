@@ -47,6 +47,10 @@ function isFieldInvalid(value: string, max: number): boolean {
   return isNaN(n) || n < 0 || n > max || !Number.isFinite(n)
 }
 
+function hasSubmitted(team: Team): boolean {
+  return !!(team.file_url || team.storyboard_url || team.revised_file_url || team.revised_storyboard_url)
+}
+
 function isRowComplete(s: ScoreEntry): boolean {
   return s.stem_score !== '' && s.thaiwater_score !== '' && s.storytelling_score !== ''
 }
@@ -203,9 +207,10 @@ function ContestScoringR2Page() {
     }
   }
 
-  const completedCount = teams.filter((t) => isRowValid(scores[t.id] ?? EMPTY_SCORE)).length
-  const allComplete = completedCount === teams.length && teams.length > 0
-  const hasErrors = teams.some((t) => {
+  const scorableTeams = teams.filter((t) => hasSubmitted(t))
+  const completedCount = scorableTeams.filter((t) => isRowValid(scores[t.id] ?? EMPTY_SCORE)).length
+  const allComplete = completedCount === scorableTeams.length && scorableTeams.length > 0
+  const hasErrors = scorableTeams.some((t) => {
     const s = scores[t.id] ?? EMPTY_SCORE
     return (Object.keys(SCORE_LIMITS) as (keyof typeof SCORE_LIMITS)[]).some((f) => isFieldInvalid(s[f], SCORE_LIMITS[f]))
   })
@@ -214,6 +219,7 @@ function ContestScoringR2Page() {
     mutationFn: async () => {
       const entries = []
       for (const team of teams) {
+        if (!hasSubmitted(team)) continue
         const s = scores[team.id]
         if (!s || !isRowComplete(s)) throw new Error(`กรุณากรอกคะแนนให้ครบทุกทีม (ยังขาดทีม "${team.team_name}")`)
         const stem = parseFloat(s.stem_score)
@@ -295,7 +301,7 @@ function ContestScoringR2Page() {
                 <p className="text-sm text-green-600 flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4" /> ยืนยันแล้ว: <strong>{judgeName}</strong> ({judgeEmail})
                 </p>
-                <Badge variant="secondary" className="text-xs">บันทึกแล้ว {savedTeams.size}/{teams.length} ทีม</Badge>
+                <Badge variant="secondary" className="text-xs">บันทึกแล้ว {savedTeams.size}/{scorableTeams.length} ทีม</Badge>
               </div>
             )}
           </Card>
@@ -332,7 +338,7 @@ function ContestScoringR2Page() {
                   <p className="text-sm text-muted-foreground">
                     กดดูไฟล์ผลงานแต่ละทีม แล้วกรอกคะแนน → กด <strong>"Draft"</strong> เพื่อบันทึกทีละรายการ
                   </p>
-                  <span className="shrink-0 text-sm font-semibold text-primary ml-4">{completedCount}/{teams.length} ทีม</span>
+                  <span className="shrink-0 text-sm font-semibold text-primary ml-4">{completedCount}/{scorableTeams.length} ทีม</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -367,21 +373,27 @@ function ContestScoringR2Page() {
                         else if (rowComplete) rowBg = 'bg-blue-50/40 dark:bg-blue-950/10'
 
                         const hasRevised = !!team.revised_file_url || !!team.revised_storyboard_url
+                        const noSubmission = !hasSubmitted(team)
 
                         return (
                           <Fragment key={team.id}>
-                            <tr className={`border-b transition-colors ${rowBg}`}>
+                            <tr className={`border-b transition-colors ${noSubmission ? 'opacity-60' : rowBg}`}>
                               <td className="px-4 py-3 text-muted-foreground">{i + 1}</td>
                               <td className="px-4 py-3">
                                 <div className="font-semibold">{team.team_name}</div>
                                 <div className="text-xs text-muted-foreground">{team.institute_name || '—'}</div>
                                 <div className="text-xs text-muted-foreground">{team.campaign_name}</div>
-                                {rowSaved && !rowDirty && (
+                                {noSubmission && (
+                                  <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground italic">
+                                    ไม่ได้ส่งผลงาน
+                                  </span>
+                                )}
+                                {!noSubmission && rowSaved && !rowDirty && (
                                   <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-green-600">
                                     <CheckCircle2 className="h-3 w-3" /> บันทึกแล้ว
                                   </span>
                                 )}
-                                {rowDirty && rowComplete && (
+                                {!noSubmission && rowDirty && rowComplete && (
                                   <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-amber-600">
                                     <CloudOff className="h-3 w-3" /> ยังไม่ได้บันทึก
                                   </span>
@@ -445,10 +457,11 @@ function ContestScoringR2Page() {
                                     value={s[field]}
                                     onChange={(e) => setScore(team.id, field, e.target.value)}
                                     onBlur={(e) => clampOnBlur(e.target.value, max, (v) => setScore(team.id, field, v))}
-                                    className={`w-full rounded-md border px-2 py-1.5 text-center text-sm font-semibold focus:outline-none focus:ring-2 ${err ? 'border-red-400 bg-red-50 text-red-700 focus:ring-red-400/50' : 'border-input bg-background focus:ring-primary/50'}`}
+                                    disabled={noSubmission}
+                                    className={`w-full rounded-md border px-2 py-1.5 text-center text-sm font-semibold focus:outline-none focus:ring-2 ${noSubmission ? 'cursor-not-allowed border-input bg-muted text-muted-foreground' : err ? 'border-red-400 bg-red-50 text-red-700 focus:ring-red-400/50' : 'border-input bg-background focus:ring-primary/50'}`}
                                     placeholder="—"
                                   />
-                                  {err && <p className="mt-0.5 text-center text-xs text-red-600">0–{max}</p>}
+                                  {err && !noSubmission && <p className="mt-0.5 text-center text-xs text-red-600">0–{max}</p>}
                                 </td>
                               ))}
                               {/* Engagement score (read-only, set by admin) */}
@@ -473,7 +486,9 @@ function ContestScoringR2Page() {
                               </td>
                               {/* Draft button */}
                               <td className="px-3 py-2 text-center">
-                                {rowSaved && !rowDirty ? (
+                                {noSubmission ? (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                ) : rowSaved && !rowDirty ? (
                                   <CheckCircle2 className="mx-auto h-5 w-5 text-green-500" />
                                 ) : (
                                   <Button size="sm" variant="outline"
@@ -487,7 +502,7 @@ function ContestScoringR2Page() {
                               </td>
                             </tr>
                             {/* Comment row */}
-                            <tr className={`border-b ${rowBg}`}>
+                            <tr className={`border-b ${noSubmission ? 'opacity-60' : rowBg}`}>
                               <td colSpan={9} className="px-4 pb-3 pt-1">
                                 <div className="flex items-start gap-2">
                                   <MessageSquare className="mt-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -497,6 +512,7 @@ function ContestScoringR2Page() {
                                     placeholder="Comment ผลงาน (ไม่บังคับ) — ข้อเสนอแนะสำหรับทีม..."
                                     rows={2}
                                     maxLength={2000}
+                                    disabled={noSubmission}
                                     className="text-xs resize-none"
                                   />
                                 </div>
@@ -516,14 +532,14 @@ function ContestScoringR2Page() {
                 )}
                 {!allComplete && !hasErrors && (
                   <p className="text-sm text-muted-foreground">
-                    กรอกครบแล้ว {completedCount}/{teams.length} ทีม — กรอกให้ครบทุกทีมเพื่อบันทึกรอบสุดท้าย
+                    กรอกครบแล้ว {completedCount}/{scorableTeams.length} ทีม — กรอกให้ครบทุกทีมที่ส่งผลงานเพื่อบันทึกรอบสุดท้าย
                   </p>
                 )}
                 <Button onClick={() => submitAll.mutate()}
                   disabled={submitAll.isPending || hasErrors || !allComplete}
                   size="lg" className="gap-2 bg-primary font-bold disabled:opacity-50">
                   {submitAll.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  บันทึกทั้งหมด ({completedCount}/{teams.length} ทีม)
+                  บันทึกทั้งหมด ({completedCount}/{scorableTeams.length} ทีม)
                 </Button>
               </div>
             </>
