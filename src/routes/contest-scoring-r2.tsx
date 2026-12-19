@@ -451,17 +451,22 @@ function ContestScoringR2Page() {
                                 { field: 'thaiwater_score' as const, max: 30, err: thaiErr },
                                 { field: 'storytelling_score' as const, max: 30, err: storyErr },
                               ]).map(({ field, max, err }) => (
-                                <td key={field} className="px-3 py-2 w-24">
-                                  <input
-                                    type="number" min={0} max={max} step={0.5}
-                                    value={s[field]}
-                                    onChange={(e) => setScore(team.id, field, e.target.value)}
-                                    onBlur={(e) => clampOnBlur(e.target.value, max, (v) => setScore(team.id, field, v))}
-                                    disabled={noSubmission}
-                                    className={`w-full rounded-md border px-2 py-1.5 text-center text-sm font-semibold focus:outline-none focus:ring-2 ${noSubmission ? 'cursor-not-allowed border-input bg-muted text-muted-foreground' : err ? 'border-red-400 bg-red-50 text-red-700 focus:ring-red-400/50' : 'border-input bg-background focus:ring-primary/50'}`}
-                                    placeholder="—"
-                                  />
-                                  {err && !noSubmission && <p className="mt-0.5 text-center text-xs text-red-600">0–{max}</p>}
+                                <td key={field} className="px-3 py-2 w-24 text-center">
+                                  {noSubmission ? (
+                                    <span className="text-muted-foreground select-none">—</span>
+                                  ) : (
+                                    <>
+                                      <input
+                                        type="number" min={0} max={max} step={0.5}
+                                        value={s[field]}
+                                        onChange={(e) => setScore(team.id, field, e.target.value)}
+                                        onBlur={(e) => clampOnBlur(e.target.value, max, (v) => setScore(team.id, field, v))}
+                                        className={`w-full rounded-md border px-2 py-1.5 text-center text-sm font-semibold focus:outline-none focus:ring-2 ${err ? 'border-red-400 bg-red-50 text-red-700 focus:ring-red-400/50' : 'border-input bg-background focus:ring-primary/50'}`}
+                                        placeholder="—"
+                                      />
+                                      {err && <p className="mt-0.5 text-center text-xs text-red-600">0–{max}</p>}
+                                    </>
+                                  )}
                                 </td>
                               ))}
                               {/* Engagement score (read-only, set by admin) */}
@@ -502,22 +507,23 @@ function ContestScoringR2Page() {
                               </td>
                             </tr>
                             {/* Comment row */}
-                            <tr className={`border-b ${noSubmission ? 'opacity-60' : rowBg}`}>
-                              <td colSpan={9} className="px-4 pb-3 pt-1">
-                                <div className="flex items-start gap-2">
-                                  <MessageSquare className="mt-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                  <Textarea
-                                    value={s.comment}
-                                    onChange={(e) => setScore(team.id, 'comment', e.target.value)}
-                                    placeholder="Comment ผลงาน (ไม่บังคับ) — ข้อเสนอแนะสำหรับทีม..."
-                                    rows={2}
-                                    maxLength={2000}
-                                    disabled={noSubmission}
-                                    className="text-xs resize-none"
-                                  />
-                                </div>
-                              </td>
-                            </tr>
+                            {!noSubmission && (
+                              <tr className={`border-b ${rowBg}`}>
+                                <td colSpan={9} className="px-4 pb-3 pt-1">
+                                  <div className="flex items-start gap-2">
+                                    <MessageSquare className="mt-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                    <Textarea
+                                      value={s.comment}
+                                      onChange={(e) => setScore(team.id, 'comment', e.target.value)}
+                                      placeholder="Comment ผลงาน (ไม่บังคับ) — ข้อเสนอแนะสำหรับทีม..."
+                                      rows={2}
+                                      maxLength={2000}
+                                      className="text-xs resize-none"
+                                    />
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
                           </Fragment>
                         )
                       })}
